@@ -113,12 +113,10 @@ watch(() => props.features, (newValue) => {
     return
   }
 
-  // Update source data in-place — avoids WebGL context churn
-  const source = map.value.getSource(SOURCE_ID) as maplibre.GeoJSONSource | undefined
-  if (source) {
-    source.setData({ type: 'FeatureCollection', features: newValue })
-  }
-  // If source not ready yet (load not fired), handleMapOnLoad reads current props.features
+  // Destroy and recreate — ensures handleMapOnLoad starts clean, no setData/resize contention
+  destroyMap()
+  if (isVisible.value)
+    initMap()
 })
 
 watch(mapLocale, (newLocale) => {
