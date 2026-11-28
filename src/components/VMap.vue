@@ -44,16 +44,34 @@ const isVisible = shallowRef(false)
 const popup = shallowRef<maplibre.Popup>()
 const hoveredStateFeature = shallowRef<maplibre.MapGeoJSONFeature>()
 let normalizedBbox: [number, number, number, number] | undefined
+let isVisibleDebounceTimer: ReturnType<typeof setTimeout> | undefined
 
 watch(isVisible, (visible) => {
-  // Initialize once on first visibility — do not destroy on scroll-out
-  // to avoid flickering and CLS when multiple VMap components mount at once
-  if (visible && !map.value) {
-    initMap()
+  if (visible) {
+    // Cancel any pending debounced destroy
+    if (isVisibleDebounceTimer) {
+      clearTimeout(isVisibleDebounceTimer)
+      isVisibleDebounceTimer = undefined
+    }
+    if (!map.value)
+      initMap()
+  }
+  else if (map.value) {
+    // Debounce destroy to absorb layout-stabilisation flicker (true→false→true burst)
+    // while still releasing WebGL context on a real scroll-out
+    isVisibleDebounceTimer = setTimeout(() => {
+      map.value?.remove()
+      map.value = undefined
+      isVisibleDebounceTimer = undefined
+    }, 300)
   }
 })
 
 onUnmounted(() => {
+  if (isVisibleDebounceTimer) {
+    clearTimeout(isVisibleDebounceTimer)
+    isVisibleDebounceTimer = undefined
+  }
   popup.value?.remove()
   popup.value = undefined
   map.value?.remove()
