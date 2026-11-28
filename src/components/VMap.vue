@@ -185,6 +185,8 @@ function handleMapOnLoad(): void {
   if (!map.value)
     throw new Error('Call initMap() function first.')
 
+  map.value.resize() // ensure canvas dimensions match container before adding layers
+
   if (props.bbox) {
     const bbox = isBboxDegenerate(props.bbox)
       ? [props.bbox[0] - 0.0001, props.bbox[1] - 0.0001, props.bbox[2] + 0.0001, props.bbox[3] + 0.0001] as [number, number, number, number]
