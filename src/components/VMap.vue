@@ -47,6 +47,14 @@ let normalizedBbox: [number, number, number, number] | undefined
 let createTimer: ReturnType<typeof setTimeout> | undefined
 let destroyTimer: ReturnType<typeof setTimeout> | undefined
 
+function destroyMap() {
+  if (map.value) {
+    map.value.remove()
+    map.value = undefined
+    activeMapCount--
+  }
+}
+
 watch(isVisible, (visible) => {
   if (visible) {
     // Cancel any pending destroy
@@ -72,8 +80,7 @@ watch(isVisible, (visible) => {
     // Debounce destruction to absorb brief scroll-out
     if (map.value) {
       destroyTimer = setTimeout(() => {
-        map.value?.remove()
-        map.value = undefined
+        destroyMap()
         destroyTimer = undefined
       }, 300)
     }
@@ -91,8 +98,7 @@ onUnmounted(() => {
   }
   popup.value?.remove()
   popup.value = undefined
-  map.value?.remove()
-  map.value = undefined
+  destroyMap()
   hoveredStateFeature.value = undefined
 })
 
@@ -129,6 +135,18 @@ watch(mapLocale, (newLocale) => {
 
 function initMap() {
   if (!map.value) {
+    if (activeMapCount >= MAX_ACTIVE_MAPS) {
+      // Cap hit — retry when a slot may be free (aligns with destroy debounce)
+      if (!createTimer) {
+        createTimer = setTimeout(() => {
+          createTimer = undefined
+          if (isVisible.value && !map.value)
+            initMap()
+        }, 300)
+      }
+      return
+    }
+
     const container = document.getElementById(`map-${props.id}`)
     if (!container)
       return
@@ -184,6 +202,7 @@ function initMap() {
         locale: mapLocale.value,
         attributionControl: false,
       })
+      activeMapCount++
       map.value.addControl(new maplibre.FullscreenControl())
 
       map.value.on('load', handleMapOnLoad)
@@ -327,6 +346,12 @@ function removePopup(): void {
 function onIntersectionObserver([entry]: IntersectionObserverEntry[]) {
   isVisible.value = entry?.isIntersecting || false
 }
+</script>
+
+<script lang="ts">
+// Module-level state shared across all VMap instances
+let activeMapCount = 0
+const MAX_ACTIVE_MAPS = 8
 </script>
 
 <template>
