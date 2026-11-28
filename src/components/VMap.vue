@@ -44,33 +44,50 @@ const isVisible = shallowRef(false)
 const popup = shallowRef<maplibre.Popup>()
 const hoveredStateFeature = shallowRef<maplibre.MapGeoJSONFeature>()
 let normalizedBbox: [number, number, number, number] | undefined
-let isVisibleDebounceTimer: ReturnType<typeof setTimeout> | undefined
+let createTimer: ReturnType<typeof setTimeout> | undefined
+let destroyTimer: ReturnType<typeof setTimeout> | undefined
 
 watch(isVisible, (visible) => {
   if (visible) {
-    // Cancel any pending debounced destroy
-    if (isVisibleDebounceTimer) {
-      clearTimeout(isVisibleDebounceTimer)
-      isVisibleDebounceTimer = undefined
+    // Cancel any pending destroy
+    if (destroyTimer) {
+      clearTimeout(destroyTimer)
+      destroyTimer = undefined
     }
-    if (!map.value)
-      initMap()
+    // Debounce creation — skip if user scrolls past quickly (< 150ms)
+    if (!map.value && !createTimer) {
+      createTimer = setTimeout(() => {
+        createTimer = undefined
+        if (isVisible.value && !map.value)
+          initMap()
+      }, 150)
+    }
   }
-  else if (map.value) {
-    // Debounce destroy to absorb layout-stabilisation flicker (true→false→true burst)
-    // while still releasing WebGL context on a real scroll-out
-    isVisibleDebounceTimer = setTimeout(() => {
-      map.value?.remove()
-      map.value = undefined
-      isVisibleDebounceTimer = undefined
-    }, 300)
+  else {
+    // Cancel pending creation (user scrolled away before map was created)
+    if (createTimer) {
+      clearTimeout(createTimer)
+      createTimer = undefined
+    }
+    // Debounce destruction to absorb brief scroll-out
+    if (map.value) {
+      destroyTimer = setTimeout(() => {
+        map.value?.remove()
+        map.value = undefined
+        destroyTimer = undefined
+      }, 300)
+    }
   }
 })
 
 onUnmounted(() => {
-  if (isVisibleDebounceTimer) {
-    clearTimeout(isVisibleDebounceTimer)
-    isVisibleDebounceTimer = undefined
+  if (createTimer) {
+    clearTimeout(createTimer)
+    createTimer = undefined
+  }
+  if (destroyTimer) {
+    clearTimeout(destroyTimer)
+    destroyTimer = undefined
   }
   popup.value?.remove()
   popup.value = undefined
