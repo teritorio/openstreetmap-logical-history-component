@@ -54,7 +54,11 @@ watch(isVisible, (visible) => {
 })
 
 onUnmounted(() => {
+  popup.value?.remove()
+  popup.value = undefined
   map.value?.remove()
+  map.value = undefined
+  hoveredStateFeature.value = undefined
 })
 
 watch(() => props.features, (newValue) => {
