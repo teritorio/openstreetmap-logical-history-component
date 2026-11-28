@@ -6,7 +6,7 @@ import turfBbox from '@turf/bbox'
 import { featureCollection as turfFeatureCollection } from '@turf/helpers'
 import { vIntersectionObserver } from '@vueuse/components'
 import maplibre from 'maplibre-gl'
-import { inject, ref, shallowRef, watch } from 'vue'
+import { inject, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { MAP_LOCALE_KEY, MAP_STYLE_URL_KEY } from '@/constants/injectionKeys'
 import { MAP_STYLE_URL } from '@/constants/map'
 import { BBOX_SOURCE_ID, LAYERS, SOURCE_ID } from '@/constants/mapLayers'
@@ -45,20 +45,20 @@ const popup = shallowRef<maplibre.Popup>()
 const hoveredStateFeature = shallowRef<maplibre.MapGeoJSONFeature>()
 let normalizedBbox: [number, number, number, number] | undefined
 
-watch(isVisible, (newState) => {
-  if (newState) {
+watch(isVisible, (visible) => {
+  // Initialize once on first visibility — do not destroy on scroll-out
+  // to avoid flickering and CLS when multiple VMap components mount at once
+  if (visible && !map.value) {
     initMap()
-  }
-  else {
-    if (map.value)
-      map.value.remove()
-
-    map.value = undefined
   }
 })
 
+onUnmounted(() => {
+  map.value?.remove()
+})
+
 watch(() => props.features, (newValue) => {
-  if (map.value && isVisible.value && newValue) {
+  if (map.value && newValue) {
     map.value.remove()
     map.value = undefined
     initMap()
