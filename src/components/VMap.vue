@@ -62,11 +62,22 @@ onUnmounted(() => {
 })
 
 watch(() => props.features, (newValue) => {
-  if (map.value && newValue) {
-    map.value.remove()
-    map.value = undefined
-    initMap()
+  if (!newValue)
+    return
+
+  if (!map.value) {
+    // Map not yet created (initMap returned early on empty features), retry if visible
+    if (isVisible.value)
+      initMap()
+    return
   }
+
+  // Update source data in-place — avoids WebGL context churn
+  const source = map.value.getSource(SOURCE_ID) as maplibre.GeoJSONSource | undefined
+  if (source) {
+    source.setData({ type: 'FeatureCollection', features: newValue })
+  }
+  // If source not ready yet (load not fired), handleMapOnLoad reads current props.features
 })
 
 watch(mapLocale, (newLocale) => {
