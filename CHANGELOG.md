@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-01
+
 ### Fixed
 
 - VMap: map instance is created lazily on first visibility and destroyed on scroll-out, preventing WebGL context accumulation in long lists. A `map.resize()` call on load fixes features not rendering when the canvas had zero dimensions at init time. (#279)
