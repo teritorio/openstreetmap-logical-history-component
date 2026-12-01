@@ -53,56 +53,75 @@ const data = ref<LoChaData>()
 
 ### Props
 
-| Prop              | Type        | Default     | Description                                                                    |
-| ----------------- | ----------- | ----------- | ------------------------------------------------------------------------------ |
-| `id`              | `string`    | —           | **Required.** A unique, deterministic identifier used to build anchor targets. |
-| `data`            | `LoChaData` | `undefined` | The API response containing features and metadata to display.                  |
-| `reasonCollapsed` | `boolean`   | `true`      | Whether conflation reason details are collapsed by default.                    |
+| Prop               | Type                     | Default                                                  | Description                                                                    |
+| ------------------ | ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `id`               | `string`                 | —                                                        | **Required.** A unique, deterministic identifier used to build anchor targets. |
+| `data`             | `LoChaData`              | `undefined`                                              | The API response containing features and metadata to display.                  |
+| `mapStyleUrl`      | `string`                 | `'https://maps.cartoway.com/styles/positron/style.json'` | URL of the MapLibre style to use for feature maps.                             |
+| `mapLocale`        | `Record<string, string>` | `undefined`                                              | Locale mapping for map label translations.                                     |
+| `reasonCollapsed`  | `boolean`                | `true`                                                   | Whether conflation reason details are collapsed by default.                    |
+| `hash`             | `string`                 | `undefined`                                              | Anchor hash to scroll to on mount.                                             |
+| `grayOutThreshold` | `number`                 | `undefined`                                              | Distance threshold (in meters) below which groups are dimmed as minor changes. |
 
 ### Slots
 
 All slots are optional and receive generic, position-based props. The LoCha component does not perform domain-specific data lookups — consumers are responsible for their own data processing.
 
+#### `#object-header`
+
+A scoped slot rendered once per feature above the object card header. Use it to display per-feature controls or metadata.
+
+| Prop      | Type       | Description                                            |
+| --------- | ---------- | ------------------------------------------------------ |
+| `feature` | `IFeature` | The feature being shown.                               |
+| `index`   | `number`   | Zero-based index of the group this feature belongs to. |
+
 #### `#object-detail`
 
 A scoped slot rendered once per feature inside each object card. Use it to display tag diffs, validation status, or any per-feature content.
 
-| Prop      | Type       | Description              |
-| --------- | ---------- | ------------------------ |
-| `feature` | `IFeature` | The feature being shown. |
-| `index`   | `number`   | The group index.         |
+| Prop      | Type       | Description                                            |
+| --------- | ---------- | ------------------------------------------------------ |
+| `feature` | `IFeature` | The feature being shown.                               |
+| `index`   | `number`   | Zero-based index of the group this feature belongs to. |
+
+#### `#filters`
+
+A slot rendered at the top of the group list. Use it to inject global filter controls.
+
+This slot receives no props.
 
 #### `#header-center`
 
 A scoped slot rendered once per group in the center of the group header (between the group name and the end slot).
 
-| Prop    | Type     | Description      |
-| ------- | -------- | ---------------- |
-| `index` | `number` | The group index. |
+| Prop    | Type     | Description                                            |
+| ------- | -------- | ------------------------------------------------------ |
+| `index` | `number` | Zero-based index of the group this feature belongs to. |
 
 #### `#header-start-end`
 
-A scoped slot rendered once per group inside the left section of the group header, between the anchor button (🔗) and the group name. Useful for injecting a per-group action button close to the anchor.
+A scoped slot rendered once per group inside the left section of the group header, between the anchor button and the group name. Useful for injecting a per-group action button close to the anchor.
 
-| Prop    | Type     | Description      |
-| ------- | -------- | ---------------- |
-| `index` | `number` | The group index. |
+| Prop    | Type     | Description                                            |
+| ------- | -------- | ------------------------------------------------------ |
+| `index` | `number` | Zero-based index of the group this feature belongs to. |
 
 #### `#header-end`
 
 A scoped slot rendered once per group at the right end of the group header. Useful for injecting per-group action buttons (e.g. accept/reject validation).
 
-| Prop    | Type     | Description      |
-| ------- | -------- | ---------------- |
-| `index` | `number` | The group index. |
+| Prop    | Type     | Description                                            |
+| ------- | -------- | ------------------------------------------------------ |
+| `index` | `number` | Zero-based index of the group this feature belongs to. |
 
 #### `#content-start`
 
 A scoped slot rendered once per group as the first column (before the "before" column). When provided, the grid switches from 3 to 4 columns. When omitted, the layout remains unchanged at 3 columns.
 
-| Prop    | Type     | Description      |
-| ------- | -------- | ---------------- |
-| `index` | `number` | The group index. |
+| Prop    | Type     | Description                                            |
+| ------- | -------- | ------------------------------------------------------ |
+| `index` | `number` | Zero-based index of the group this feature belongs to. |
 
 Example usage:
 
@@ -150,23 +169,56 @@ import type {
 `LoChaData` extends `GeoJSON.FeatureCollection` with:
 
 - `features` — an array of `IFeature` objects (GeoJSON features with OSM-specific properties such as `objtype`, `version`, `username`, `tags`, etc.)
-- `metadata.links` — a record mapping link group IDs to arrays of `ApiLink` objects describing before/after relationships between features
+- `metadata.links` — a two-dimensional array (`ApiLink[][]`) where each inner array contains the `ApiLink` objects for one link group, describing before/after relationships between features
+
+### Utilities
+
+#### `scrollToSection`
+
+A helper function to programmatically scroll to a group by its anchor ID.
+
+```ts
+import type { ScrollToSectionOptions } from '@teritorio/openstreetmap-logical-history-component'
+import { scrollToSection } from '@teritorio/openstreetmap-logical-history-component'
+
+// Scroll to a section by ID (with or without leading #)
+scrollToSection('group-0')
+scrollToSection('#group-0')
+
+// With options
+const options: ScrollToSectionOptions = {
+  container: document.querySelector('.my-container') ?? document,
+  behavior: 'smooth', // default
+  block: 'start', // default
+  inline: 'nearest', // default
+}
+scrollToSection('group-0', options)
+```
+
+**Parameters:**
+
+| Name        | Type                     | Description                                                 |
+| ----------- | ------------------------ | ----------------------------------------------------------- |
+| `sectionId` | `string`                 | The anchor ID to scroll to (with or without `#`).           |
+| `options`   | `ScrollToSectionOptions` | Optional. Extends `ScrollIntoViewOptions` with `container`. |
+
+**Returns:** `boolean` — `true` if the element was found and scrolled to, `false` otherwise.
 
 ## Development
 
 ### Prerequisites
 
-- Node.js (v20.19+ or v22.12+)
-- Yarn 2+ package manager
+- Node.js v22 (see `.nvmrc`)
+- Yarn 4 package manager
 
 ### Setup
 
 1. **Set up environment variables**
 
-   Copy the example environment file and configure it with your settings:
+   Copy the environment template and configure it with your settings:
 
 ```bash
-   cp .env .env.local
+cp .env .env.local
 ```
 
 Update `.env.local` with your configuration values.
