@@ -2,7 +2,6 @@
 import type { Change } from 'diff'
 import type { ApiLink, IFeature } from '@/types'
 import { diffChars } from 'diff'
-import { groupBy, sortBy, uniq } from 'underscore'
 import { computed } from 'vue'
 import { loChaColors } from '@/composables/useLoCha'
 
@@ -20,22 +19,36 @@ const props = withDefaults(
   },
 )
 
+function groupBy<T>(arr: T[], keyFn: (item: T) => string): Record<string, T[]> {
+  return arr.reduce<Record<string, T[]>>((acc, item) => {
+    const key = keyFn(item)
+    if (!acc[key]) {
+      acc[key] = []
+    }
+    acc[key].push(item)
+    return acc
+  }, {})
+}
+
 const groupedTagKeys = computed((): string[][] => {
-  const keys: string[] = sortBy(
-    uniq([
-      ...Object.keys(props.src?.tags || {}),
-      ...Object.keys(props.dst?.tags || {}),
-    ]),
-    (key: string) => {
-      return props.diff?.[key]
-        && (
-          !props.src?.tags || !(key in props.src.tags)
-            ? 0
-            : props.dst && !props.dst.tags[key]
-              ? 2
-              : 1)
-    },
-  )
+  const allKeys = [
+    ...Object.keys(props.src?.tags || {}),
+    ...Object.keys(props.dst?.tags || {}),
+  ]
+  const uniqueKeys = [...new Set(allKeys)]
+
+  const keys = uniqueKeys.slice().sort((a, b) => {
+    const getOrder = (key: string): number => {
+      if (!props.diff?.[key])
+        return 0
+      if (!props.src?.tags || !(key in props.src.tags))
+        return 0
+      if (props.dst && !props.dst.tags[key])
+        return 2
+      return 1
+    }
+    return getOrder(a) - getOrder(b)
+  })
 
   return Object.values(
     groupBy(
