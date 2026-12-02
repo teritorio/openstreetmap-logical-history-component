@@ -4,9 +4,8 @@ import type { LngLatLike, MapMouseEvent } from 'maplibre-gl'
 import type { LoChaGroup } from '@/types'
 import turfBbox from '@turf/bbox'
 import { featureCollection as turfFeatureCollection } from '@turf/helpers'
-import { vIntersectionObserver } from '@vueuse/components'
 import maplibre from 'maplibre-gl'
-import { inject, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { inject, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { MAP_LOCALE_KEY, MAP_STYLE_URL_KEY } from '@/constants/injectionKeys'
 import { MAP_STYLE_URL } from '@/constants/map'
 import { BBOX_SOURCE_ID, LAYERS, SOURCE_ID } from '@/constants/mapLayers'
@@ -43,9 +42,11 @@ const map = shallowRef<maplibre.Map>()
 const isVisible = shallowRef(false)
 const popup = shallowRef<maplibre.Popup>()
 const hoveredStateFeature = shallowRef<maplibre.MapGeoJSONFeature>()
+const mapContainer = shallowRef<HTMLDivElement>()
 let normalizedBbox: [number, number, number, number] | undefined
 let createTimer: ReturnType<typeof setTimeout> | undefined
 let destroyTimer: ReturnType<typeof setTimeout> | undefined
+let intersectionObserver: IntersectionObserver | undefined
 
 function destroyMap() {
   if (map.value) {
@@ -97,6 +98,10 @@ onUnmounted(() => {
   if (destroyTimer) {
     clearTimeout(destroyTimer)
     destroyTimer = undefined
+  }
+  if (intersectionObserver) {
+    intersectionObserver.disconnect()
+    intersectionObserver = undefined
   }
   popup.value?.remove()
   popup.value = undefined
@@ -345,9 +350,18 @@ function removePopup(): void {
   popup.value = undefined
 }
 
-function onIntersectionObserver([entry]: IntersectionObserverEntry[]) {
-  isVisible.value = entry?.isIntersecting || false
-}
+onMounted(() => {
+  if (mapContainer.value) {
+    intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        isVisible.value = entry?.isIntersecting ?? false
+      },
+      { threshold: 0 },
+    )
+    intersectionObserver.observe(mapContainer.value)
+  }
+})
 </script>
 
 <script lang="ts">
@@ -357,7 +371,7 @@ const MAX_ACTIVE_MAPS = 8
 </script>
 
 <template>
-  <div :id="`map-${id}`" v-intersection-observer="onIntersectionObserver" class="v-map" />
+  <div :id="`map-${id}`" ref="mapContainer" class="v-map" />
 </template>
 
 <style lang="css" scoped>

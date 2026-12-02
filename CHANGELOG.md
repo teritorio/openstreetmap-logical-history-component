@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-02
+
+### Changed
+
+- Slim dependencies: move demo-only packages (echarts, hyparquet, hyparquet-compressors, h3-js, @sentry/vue) to devDependencies
+- Remove unused @turf/boolean-equal package
+- Remove underscore dependency; replace with inline helpers in LoChaDiff.vue
+- Remove @vueuse/components dependency; use native IntersectionObserver in VMap.vue
+
 ## [0.9.4] - 2026-12-01
 
 ### Fixed
